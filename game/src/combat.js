@@ -77,13 +77,14 @@ export function beginPlayerTurn(run, combat, first = false) {
 }
 
 function damageEnemy(run, combat, enemy, base) {
+  if (enemy.dead) return 0;
   let dmg = base + combat.strength;
   if (combat.weak > 0) dmg = Math.floor(dmg * 0.75);
   if (enemy.vulnerable > 0) dmg = Math.floor(dmg * 1.5);
   const blocked = Math.min(enemy.block, dmg);
   enemy.block -= blocked;
   const dealt = dmg - blocked;
-  enemy.hp -= dealt;
+  enemy.hp = Math.max(0, enemy.hp - dealt);
   combat.floaters.push({ target: enemy.key, text: blocked && !dealt ? 'Blocked' : `-${dealt}`, kind: 'damage' });
   if (enemy.hp <= 0 && !enemy.dead) {
     enemy.dead = true; enemy.hp = 0; run.kills++;
@@ -106,7 +107,7 @@ export function playCard(run, combat, uid, targetKey) {
   const view = cardView(card);
   if (!canPlay(combat, card)) return false;
   const alive = combat.enemies.filter((e) => !e.dead);
-  const target = alive.find((e) => e.key === targetKey) || alive[0];
+  const target = targetKey ? alive.find((e) => e.key === targetKey) : alive[0];
   if (view.target === 'enemy' && !target) return false;
 
   combat.energy -= view.cost;
@@ -116,8 +117,8 @@ export function playCard(run, combat, uid, targetKey) {
 
   if (fx.damage) for (let h = 0; h < (fx.hits || 1); h++) damageEnemy(run, combat, target, fx.damage);
   if (fx.damageAll) for (const e of [...alive]) damageEnemy(run, combat, e, fx.damageAll);
-  if (fx.poison && target) target.poison += fx.poison;
-  if (fx.vulnerable && target) target.vulnerable += fx.vulnerable;
+  if (fx.poison && target && !target.dead) target.poison += fx.poison;
+  if (fx.vulnerable && target && !target.dead) target.vulnerable += fx.vulnerable;
   if (fx.weakAll) for (const e of alive) e.weak += fx.weakAll;
   if (fx.vulnerableAll) for (const e of alive) e.vulnerable += fx.vulnerableAll;
   if (fx.block) combat.block += fx.block;
@@ -139,6 +140,8 @@ export function playCard(run, combat, uid, targetKey) {
 
 export function endPlayerTurn(run, combat) {
   if (combat.over) return;
+  if (combat.weak > 0) combat.weak--;
+  if (combat.vulnerable > 0) combat.vulnerable--;
   // End-of-turn effects: regen heals, fleas bite, hand discards.
   if (combat.regen) run.hp = Math.min(run.maxHp, run.hp + combat.regen);
   const fleas = combat.hand.filter((c) => c.id === 'curseFlea').length;
@@ -180,8 +183,6 @@ export function endPlayerTurn(run, combat) {
     if (enemy.vulnerable > 0) enemy.vulnerable--;
     if (run.hp <= 0) break;
   }
-  if (combat.weak > 0) combat.weak--;
-  if (combat.vulnerable > 0) combat.vulnerable--;
   checkCombatEnd(run, combat);
   if (!combat.over) beginPlayerTurn(run, combat);
 }

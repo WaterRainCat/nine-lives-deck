@@ -1,7 +1,7 @@
 // DOM rendering for every screen: title, map, combat, rewards and shops.
 // Each render function returns an HTML string; main.js wires the clicks.
 
-import { RELIC_DEFS, cardView } from './cards.js';
+import { CARD_DEFS, RELIC_DEFS, cardView } from './cards.js';
 import { NODE_META, availableNodes } from './world.js';
 import { enemyIntent } from './combat.js';
 
@@ -186,7 +186,7 @@ export function shopScreen(run, shop) {
 
 export function deckModal(run, mode) {
   const cards = run.deck.map((card) => {
-    const action = mode === 'upgrade' && !card.upgraded ? `data-action="upgrade-card" data-id="${card.uid}"`
+    const action = mode === 'upgrade' && !card.upgraded && CARD_DEFS[card.id].up ? `data-action="upgrade-card" data-id="${card.uid}"`
       : mode === 'remove' ? `data-action="remove-card" data-id="${card.uid}"` : 'disabled';
     return cardHtml(card, action);
   }).join('');
@@ -196,7 +196,7 @@ export function deckModal(run, mode) {
   return `<div class="modal-back"><div class="modal center">
     <h2 style="margin:2px 0">${title}</h2>
     <div class="deckgrid">${cards}</div>
-    ${mode === 'view' ? '<button data-action="close-modal">Close</button>' : ''}
+    <button data-action="close-modal">${mode === 'view' ? 'Close' : 'Cancel'}</button>
   </div></div>`;
 }
 

@@ -50,9 +50,10 @@ function render() {
   else if (screen === 'reward') html = rewardScreen(run, reward);
   else if (screen === 'shop') html = shopScreen(run, shop);
   else if (screen === 'choice') html = choiceScreen(run, pendingChoice.title, pendingChoice.body, pendingChoice.choices);
-  else if (screen === 'end') html = endScreen(run, run.hp > 0);
+  else if (screen === 'end') html = endScreen(run, !!run.won);
   if (modal) html += deckModal(run, modal);
   app.innerHTML = html;
+  if (combat) combat.floaters = []; // shown once; never replay on re-render
   const muteBtn = document.getElementById('mute-btn');
   if (muteBtn) muteBtn.textContent = muted ? '🔇 Muted' : '🔊 Sound';
   if (screen === 'map') drawMapLines();
@@ -89,6 +90,7 @@ function startRun(seed) {
 }
 
 function finishRun(won) {
+  run.won = won;
   run.score = run.kills * 40 + run.floor * 120 + run.deck.length * 5
     + run.relics.length * 80 + Math.max(0, run.hp) * 3 + (won ? 1000 : 0);
   saveBest(run.score);
@@ -218,7 +220,7 @@ app.addEventListener('click', (event) => {
   else if (action === 'mute') { muted = !muted; render(); }
   else if (action === 'deck') { modal = 'view'; render(); }
   else if (action === 'close-modal') { modal = null; render(); }
-  else if (action === 'potion' && screen === 'combat' && run.potions > 0) {
+  else if (action === 'potion' && screen === 'combat' && combat && !combat.over && run.potions > 0) {
     run.potions--; run.hp = Math.min(run.maxHp, run.hp + 12);
     combat.floaters.push({ target: 'player', text: '+12 HP', kind: 'heal' });
     sfx.gold(); render();
